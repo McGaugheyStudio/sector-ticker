@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sector Ticker</title>
+<meta name="description" content="Today's moves in AI, energy, retail, gold and short-term bonds.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ticker">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f151b" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: tall columns, one per sector. Each opens with one huge day percent, then a quiet list of its tickers. */
+:root {
+  color-scheme: light; box-sizing: border-box;
+  --bg: #eef1f4; --panel: #ffffff; --ink: #16202b; --muted: #5d6b7a; --line: #d9dfe6;
+  --up: #0f7a4b; --up-soft: #dff3e9; --down: #b42318; --down-soft: #fbe4e1; --flat: #5d6b7a; --flat-soft: #e6eaee;
+  --display: "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0f151b; --panel: #182129; --ink: #eef2f6; --muted: #9aa8b6; --line: #2a3640;
+  --up: #4fd08f; --up-soft: #153827; --down: #ff8275; --down-soft: #45201c; --flat: #9aa8b6; --flat-soft: #232e38; color-scheme: dark } }
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.5;
+  padding-top: calc(28px + env(safe-area-inset-top, 0px)); padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
+h1 { font-family: var(--display); font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.stamp { color: var(--muted); font-size: 16px; }
+.stamp b { color: var(--ink); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.sector { background: var(--panel); border-radius: 18px; overflow: hidden; min-width: 0; }
+.head { padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 4px; }
+.head.up { background: var(--up-soft); } .head.down { background: var(--down-soft); } .head.flat { background: var(--flat-soft); }
+.sname { font-family: var(--display); font-size: 21px; font-weight: 700; }
+.big { font-family: var(--display); font-weight: 700; font-size: clamp(52px, 9vw, 68px); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.up .big, .pct.up { color: var(--up); } .down .big, .pct.down { color: var(--down); } .flat .big, .pct.flat { color: var(--flat); }
+.sub { color: var(--muted); font-size: 15px; }
+.spread { font-size: 16px; font-weight: 600; color: var(--flat); margin-top: 6px; }
+.spread.up { color: var(--up); } .spread.down { color: var(--down); }
+.spread b { color: var(--ink); font-weight: 600; }
+.rows { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; align-items: center; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--line); cursor: pointer; }
+.row:hover { background: var(--bg); }
+.row:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.sym { font-family: var(--display); font-weight: 700; font-size: 19px; }
+.row .sym { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--muted); }
+.co { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.nums { text-align: right; font-variant-numeric: tabular-nums; }
+.pct { font-weight: 600; font-size: 19px; white-space: nowrap; }
+.price { color: var(--muted); font-size: 14px; }
+svg.spark { width: 64px; height: 28px; display: block; }
+.grp { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--bg); }
+.gname { font-family: var(--display); font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0.06em; }
+.grp .pct { font-size: 21px; font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ov { position: fixed; inset: 0; background: rgba(10, 15, 20, 0.6); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 20;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+.sheet { background: var(--panel); color: var(--ink); border-radius: 18px; width: 100%; max-width: 860px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ovtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ovsym { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.1; }
+.ovprice { font-family: var(--display); font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 10px; }
+.ovline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.ovline .ovprice { margin-right: 0; }
+.btn { font: inherit; font-size: 16px; font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.ranges { display: flex; flex-wrap: wrap; gap: 8px; }
+.read { font-size: 17px; font-weight: 600; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+svg.chart { width: 100%; height: auto; display: block; touch-action: pan-y; font-family: var(--body); }
+.note { color: var(--muted); font-size: 15px; max-width: 60ch; }
+.empty { background: var(--panel); border-radius: 18px; padding: 32px 22px; font-size: 18px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Sector Ticker</h1>
+    <div class="stamp" id="stamp">Loading prices</div>
+  </header>
+  <div class="grid" id="grid"><div class="empty" id="empty">Loading prices.</div></div>
+  <p class="note">Tap any ticker to see its price history and trade volume. Each big number is the average move today of the tickers under it. In Retail, a spread is one group's move minus another's: a plus number means the first group is winning. Discount minus luxury going up means the trading-down story is winning. Prices refresh a few times an hour while the market is open, and can run about 15 minutes behind. This is research, not financial advice.</p>
+</div>
+
+<div class="ov" id="ov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovsym">
+    <div class="ovtop">
+      <div><div class="ovsym" id="ovsym"></div><div class="co" id="ovname"></div></div>
+      <button class="btn" id="ovclose" type="button">Close</button>
+    </div>
+    <div class="ovline"><span class="ovprice" id="ovprice"></span><span class="pct" id="ovchg"></span></div>
+    <div class="ranges" id="ranges"></div>
+    <div class="read" id="ovread"></div>
+    <div id="chartbox"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var grid = document.getElementById("grid"), stamp = document.getElementById("stamp");
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function dir(p) { return p > 0.005 ? "up" : p < -0.005 ? "down" : "flat"; }
+  function pctText(p) { var a = Math.abs(p).toFixed(2) + "%"; return p > 0.005 ? "▲ " + a : p < -0.005 ? "▼ " + a : a; }
+  function say(msg) { grid.replaceChildren(el("div", "empty", msg)); }
+  function ptsText(p) { return (p > 0.005 ? "+" : p < -0.005 ? "-" : "") + Math.abs(p).toFixed(2) + " pts"; }
+  function spark(vals, prev, d) {
+    var s = document.createElementNS(NS, "svg"); s.setAttribute("class", "spark"); s.setAttribute("viewBox", "0 0 64 28"); s.setAttribute("aria-hidden", "true");
+    var v = (vals || []).map(Number).filter(isFinite); if (v.length < 2) return s;
+    var all = v.concat(isFinite(prev) ? [prev] : []), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), span = hi - lo || 1;
+    var y = function (x) { return (25 - (x - lo) / span * 22).toFixed(1); };
+    var color = "var(--" + d + ")";
+    if (isFinite(prev)) { var b = document.createElementNS(NS, "line"); b.setAttribute("x1", 1); b.setAttribute("x2", 63); b.setAttribute("y1", y(prev)); b.setAttribute("y2", y(prev));
+      b.setAttribute("stroke", "var(--line)"); b.setAttribute("stroke-width", "1.5"); b.setAttribute("stroke-dasharray", "3 3"); s.appendChild(b); }
+    var pts = v.map(function (x, i) { return (2 + i / (v.length - 1) * 58).toFixed(1) + "," + y(x); });
+    var l = document.createElementNS(NS, "polyline"); l.setAttribute("points", pts.join(" ")); l.setAttribute("fill", "none"); l.setAttribute("stroke", color);
+    l.setAttribute("stroke-width", "2"); l.setAttribute("stroke-linejoin", "round"); l.setAttribute("stroke-linecap", "round"); s.appendChild(l);
+    var last = pts[pts.length - 1].split(","), c = document.createElementNS(NS, "circle"); c.setAttribute("cx", last[0]); c.setAttribute("cy", last[1]); c.setAttribute("r", "2.6"); c.setAttribute("fill", color); s.appendChild(c);
+    return s;
+  }
+  function render(doc) {
+    var secs = Array.isArray(doc.sections) ? doc.sections : []; ASOF = String(doc.asOf || "");
+    if (!secs.length) { say("No prices yet. They will show up after the next refresh."); return; }
+    grid.replaceChildren.apply(grid, secs.map(function (sec) {
+      var rows = Array.isArray(sec.tickers) ? sec.tickers : [], p = Number(sec.pct), d = sec.pct != null && isFinite(p) ? dir(p) : "flat";
+      var box = el("section", "sector"), head = el("div", "head " + d);
+      head.append(el("div", "sname", String(sec.name || "")), el("div", "big", sec.pct != null && isFinite(p) ? pctText(p) : "No data"),
+        el("div", "sub", "Today. Average of " + rows.length + " tickers."));
+      (Array.isArray(sec.spreads) ? sec.spreads : []).forEach(function (s) {
+        var pt = Number(s.pct), sn = Number(s.since), has = s.since != null && isFinite(sn), ref = has ? sn : pt;
+        var line = el("div", "spread " + (s.pct != null && isFinite(ref) ? dir(ref) : "flat"));
+        line.append(el("b", null, String(s.label || "") + ": "),
+          (s.pct != null && isFinite(pt) ? ptsText(pt) + " today" : "No data today") + (has ? ", " + ptsText(sn) + " " + String(s.sinceLabel || "") : ""));
+        head.appendChild(line);
+      });
+      var list = el("div", "rows");
+      var lastGroup = "";
+      rows.forEach(function (t) {
+        var g = String(t.group || "");
+        if (g && g !== lastGroup) {
+          var mine = rows.filter(function (r) { return String(r.group || "") === g && isFinite(Number(r.pct)); });
+          var gp = mine.length ? mine.reduce(function (a, r) { return a + Number(r.pct); }, 0) / mine.length : NaN;
+          var gr = el("div", "grp"); gr.append(el("div", "gname", g), el("div", "pct " + (isFinite(gp) ? dir(gp) : "flat"), isFinite(gp) ? pctText(gp) : "No data"));
+          list.appendChild(gr);
+        }
+        lastGroup = g;
+        var tp = Number(t.pct), td = isFinite(tp) ? dir(tp) : "flat", row = el("div", "row");
+        row.setAttribute("role", "button"); row.tabIndex = 0; row.setAttribute("aria-label", "Open chart for " + String(t.sym || ""));
+        row.addEventListener("click", function () { openTicker(String(sec.id || ""), t); });
+        row.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openTicker(String(sec.id || ""), t); } });
+        var left = el("div"); left.style.minWidth = "0"; left.append(el("div", "sym", String(t.sym || "")), el("div", "co", String(t.name || "")));
+        var nums = el("div", "nums"); nums.append(el("div", "pct " + td, isFinite(tp) ? pctText(tp) : "No data"),
+          el("div", "price", isFinite(Number(t.price)) ? "$" + Number(t.price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""));
+        row.append(left, spark(t.spark, Number(t.prev), td), nums); list.appendChild(row);
+      });
+      box.append(head, list); return box;
+    }));
+    var when = new Date(doc.asOf);
+    if (isNaN(when)) { stamp.textContent = ""; return; }
+    var day = when.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+    var time = when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
+    stamp.replaceChildren("Prices as of ", el("b", null, time), " Los Angeles time, " + day);
+  }
+  var ASOF = "", HIST = {}, cur = null, lastRange = "6m";
+  var ov = document.getElementById("ov"), box = document.getElementById("chartbox"), read = document.getElementById("ovread"), rangesEl = document.getElementById("ranges");
+  var RANGES = [["today", "Today", "today"], ["1m", "1 month", "over 1 month"], ["6m", "6 months", "over 6 months"], ["1y", "1 year", "over 1 year"], ["5y", "5 years", "over 5 years"]];
+  RANGES.forEach(function (r) { var b = el("button", "btn", r[1]); b.type = "button"; b.id = "range-" + r[0]; b.addEventListener("click", function () { lastRange = r[0]; draw(); }); rangesEl.appendChild(b); });
+  function money(p) { return "$" + Number(p).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function vol(k) { k = Number(k) || 0; return k >= 1e6 ? (k / 1e6).toFixed(2) + " billion" : k >= 1000 ? (k / 1000).toFixed(1) + " million" : Math.round(k) + " thousand"; }
+  function when(t, intraday, long) {
+    if (intraday) { var h = Math.floor(t / 60), m = t % 60; return ((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " am" : " pm") + (long ? " New York time" : ""); }
+    return new Date(t * 86400000).toLocaleDateString("en-US", long ? { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" } : { timeZone: "UTC", month: "short", day: "numeric", year: "2-digit" });
+  }
+  function sv(tag, attrs, style) { var n = document.createElementNS(NS, tag), k; for (k in attrs) n.setAttribute(k, attrs[k]); for (k in (style || {})) n.style[k] = style[k]; return n; }
+  function chartMsg(msg) { box.replaceChildren(el("div", "co", msg)); read.textContent = ""; }
+  function closeOv() { ov.hidden = true; cur = null; }
+  document.getElementById("ovclose").addEventListener("click", closeOv);
+  ov.addEventListener("click", function (ev) { if (ev.target === ov) closeOv(); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !ov.hidden) closeOv(); });
+  function getJSON(path) {
+    return fetch(path + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+  function openTicker(secId, t) {
+    cur = { sec: secId, t: t, data: null };
+    document.getElementById("ovsym").textContent = String(t.sym || ""); document.getElementById("ovname").textContent = String(t.name || "");
+    document.getElementById("ovprice").textContent = isFinite(Number(t.price)) ? money(t.price) : ""; document.getElementById("ovchg").textContent = "";
+    ov.hidden = false; document.getElementById("ovclose").focus(); chartMsg("Loading history.");
+    var have = HIST[secId];
+    if (have && have.asOf === ASOF) { cur.data = (have.doc.tickers || {})[t.sym]; draw(); return; }
+    if (!/^[a-z0-9-]+$/.test(secId)) { chartMsg("History could not load."); return; }
+    getJSON("data/history-" + secId + ".json").then(function (d) {
+      if (!cur || cur.sec !== secId || cur.t !== t) return;
+      HIST[secId] = { asOf: ASOF, doc: d }; cur.data = (d.tickers || {})[t.sym]; draw();
+    }, function () { if (cur && cur.t === t) chartMsg("History could not load. Close this and try again."); });
+  }
+  function pick(data, r) {
+    var s = !data ? null : r === "today" ? data.i : r === "5y" ? data.w : data.d;
+    if (!s || !Array.isArray(s.c) || !Array.isArray(s.t) || !Array.isArray(s.v)) return null;
+    var n = s.c.length, a = Math.max(0, n - (r === "1m" ? 22 : r === "6m" ? 126 : n));
+    return { t: s.t.slice(a).map(Number), c: s.c.slice(a).map(Number), v: s.v.slice(a).map(Number), intraday: r === "today" };
+  }
+  function draw() {
+    if (!cur) return;
+    RANGES.forEach(function (r) { document.getElementById("range-" + r[0]).setAttribute("aria-pressed", r[0] === lastRange ? "true" : "false"); });
+    var s = pick(cur.data, lastRange), chgEl = document.getElementById("ovchg");
+    if (!s || s.c.length < 2 || s.c.some(function (x) { return !isFinite(x); })) { chgEl.textContent = ""; chartMsg("Not enough history for this range yet. Try another range."); return; }
+    var n = s.c.length, last = s.c[n - 1], prev = Number(cur.data.prev), base = s.intraday && isFinite(prev) ? prev : s.c[0];
+    var chg = (last / base - 1) * 100, d = dir(chg), label = RANGES.filter(function (r) { return r[0] === lastRange; })[0][2];
+    document.getElementById("ovprice").textContent = money(last); chgEl.className = "pct " + d; chgEl.textContent = pctText(chg) + " " + label;
+    var W = 720, H = 420, L = 10, R = 66, pw = W - L - R, PT = 16, PB = 268, VT = 306, VB = 390;
+    var all = s.intraday && isFinite(prev) ? s.c.concat([prev]) : s.c, lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), pad = (hi - lo) * 0.06 || hi * 0.01 || 1; lo -= pad; hi += pad;
+    var X = function (i) { return L + i / (n - 1) * pw; }, Y = function (p) { return PB - (p - lo) / (hi - lo) * (PB - PT); };
+    var vmax = Math.max.apply(null, s.v.concat([1])), color = "var(--" + d + ")";
+    var g = sv("svg", { "class": "chart", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Price and volume chart" });
+    for (var k = 0; k < 4; k++) { var p = lo + (hi - lo) * k / 3, yy = Y(p).toFixed(1);
+      g.appendChild(sv("line", { x1: L, x2: W - R, y1: yy, y2: yy }, { stroke: "var(--line)", strokeWidth: "1" }));
+      var tx = sv("text", { x: W - R + 8, y: Number(yy) + 5 }, { fill: "var(--muted)", fontSize: "14px" }); tx.textContent = "$" + (p >= 1000 ? Math.round(p) : p.toFixed(p < 100 ? 2 : 1)); g.appendChild(tx); }
+    if (s.intraday && isFinite(prev)) { g.appendChild(sv("line", { x1: L, x2: W - R, y1: Y(prev).toFixed(1), y2: Y(prev).toFixed(1) }, { stroke: "var(--muted)", strokeWidth: "1.5", strokeDasharray: "5 5" })); }
+    var pts = s.c.map(function (c, i) { return X(i).toFixed(1) + "," + Y(c).toFixed(1); });
+    g.appendChild(sv("polygon", { points: L + "," + PB + " " + pts.join(" ") + " " + (W - R) + "," + PB }, { fill: color, opacity: "0.12", stroke: "none" }));
+    g.appendChild(sv("polyline", { points: pts.join(" ") }, { fill: "none", stroke: color, strokeWidth: "2.5", strokeLinejoin: "round", strokeLinecap: "round" }));
+    var vt = sv("text", { x: L, y: VT - 8 }, { fill: "var(--muted)", fontSize: "14px", fontWeight: "600" }); vt.textContent = "Volume (shares traded)"; g.appendChild(vt);
+    var vm = sv("text", { x: W - R + 8, y: VT + 12 }, { fill: "var(--muted)", fontSize: "14px" }); vm.textContent = vmax >= 1e6 ? (vmax / 1e6).toFixed(1) + "B" : vmax >= 1000 ? (vmax / 1000).toFixed(0) + "M" : Math.round(vmax) + "K"; g.appendChild(vm);
+    g.appendChild(sv("line", { x1: L, x2: W - R, y1: VB, y2: VB }, { stroke: "var(--line)", strokeWidth: "1" }));
+    var bw = Math.max(1, Math.min(14, pw / n * 0.7));
+    s.v.forEach(function (v, i) { var h = Math.max(0, (isFinite(v) ? v : 0) / vmax * (VB - VT)); var cx = Math.min(Math.max(X(i) - bw / 2, L), W - R - bw);
+      g.appendChild(sv("rect", { x: cx.toFixed(1), y: (VB - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1) }, { fill: "var(--muted)", opacity: "0.55" })); });
+    [[0, "start"], [Math.floor((n - 1) / 2), "middle"], [n - 1, "end"]].forEach(function (a) { var t = sv("text", { x: X(a[0]).toFixed(1), y: H - 8, "text-anchor": a[1] }, { fill: "var(--muted)", fontSize: "14px" }); t.textContent = when(s.t[a[0]], s.intraday, false); g.appendChild(t); });
+    var cross = sv("line", { x1: 0, x2: 0, y1: PT, y2: VB }, { stroke: "var(--ink)", strokeWidth: "1", opacity: "0.5" }), dot = sv("circle", { r: 5 }, { fill: color, stroke: "var(--panel)", strokeWidth: "2" });
+    g.appendChild(cross); g.appendChild(dot);
+    function point(i) { cross.setAttribute("x1", X(i).toFixed(1)); cross.setAttribute("x2", X(i).toFixed(1)); dot.setAttribute("cx", X(i).toFixed(1)); dot.setAttribute("cy", Y(s.c[i]).toFixed(1));
+      read.textContent = when(s.t[i], s.intraday, true) + "   " + money(s.c[i]) + "   Volume " + vol(s.v[i]); }
+    function move(ev) { var r = g.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W; point(Math.min(n - 1, Math.max(0, Math.round((px - L) / pw * (n - 1))))); }
+    g.addEventListener("pointermove", move); g.addEventListener("pointerdown", move); g.addEventListener("pointerleave", function () { point(n - 1); });
+    point(n - 1); box.replaceChildren(g);
+  }
+  // Prices come from data/quotes.json, which the price robot rewrites a few times an hour.
+  var loaded = false, busy = false;
+  function load() {
+    if (busy) return; busy = true;
+    getJSON("data/quotes.json").then(function (doc) {
+      busy = false;
+      if (loaded && String(doc.asOf || "") === ASOF) return;   // nothing new
+      loaded = true; render(doc || {});
+    }, function () {
+      busy = false;
+      if (!loaded) { say("Prices could not load. Check your connection, then open this page again."); stamp.textContent = ""; }
+    });
+  }
+  load();
+  setInterval(function () { if (!document.hidden) load(); }, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+})();
+</script>
+
+</body>
+</html>
